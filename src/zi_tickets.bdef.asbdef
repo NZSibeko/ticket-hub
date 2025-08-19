@@ -1,0 +1,81 @@
+managed implementation in class zbp_i_tickets unique;
+strict(2);
+with draft;
+
+define behavior for ZI_TICKETS alias Tickets
+draft table ZTICKETS_DRAFT
+persistent table ztickets
+lock master
+total etag LastChangedAt
+authorization master ( global )
+
+{
+create;
+update;
+delete;
+
+// Enhanced Field Control
+field ( mandatory : create ) EventId, CustomerId;
+field ( readonly ) TicketCode, QrCode, PurchaseDate, CreatedAt, CreatedBy, LastChangedAt, LastChangedBy;
+field ( readonly : update ) EventId, CustomerId, TicketCount;
+
+// Standard Draft Actions
+draft action Edit;
+draft action Activate;
+draft action Discard;
+draft action Resume;
+draft action AdditionalSave;
+
+// Custom Actions with proper signatures
+action bulk_create_tickets parameter zbulk_ticket_creation_param result [0..*] $self;
+action create_tickets parameter zticket_create_params result [1] $self;
+action generate_ticket_code result [1] $self;
+action generate_qr_code result [1] $self;
+action regenerate_codes result [1] $self;
+
+// Business Actions
+action NavigateToEvent result [1] ZC_EVENTS_WRAPPER;
+action ValidateTicket result [1] $self;
+action CancelTicket result [1] $self;
+
+// Determinations - Order matters!
+draft determine action Prepare;
+determination set_initial_values on modify { create; }
+determination generate_unique_keys on modify { create; }
+determination enrich_event_data on modify { create; field EventId; }
+determination update_attendees on modify { field EventId; }
+determination set_timestamps on save { create; }
+
+// Validations - Comprehensive validation chain
+validation validate_event_exists on save { create; field EventId; }
+validation validate_customer_exists on save { create; field CustomerId; }
+validation validate_ticket_data on save { field EventId, CustomerId, TicketCount; }
+validation validate_unique_combination on save { create; }
+validation validate_business_rules on save { create; }
+
+
+
+mapping for ztickets {
+EventId = event_id;
+EventName = event_name;
+EventDate = event_date;
+EventLocation = event_location;
+CustomerId = customer_id;
+CustomerName = customer_name;
+QrCode = qr_code;
+TicketCode = ticket_code;
+FaceDataRef = face_data_ref;
+IsUsed = is_used;
+TicketStatus = ticket_status;
+TicketCount = ticket_count;
+PurchaseDate = purchase_date;
+ValidationDate = validation_date;
+TicketType = ticket_type;
+UsedDate = used_date;
+UsedTime = used_time;
+CreatedAt = created_at;
+CreatedBy = created_by;
+LastChangedAt = last_changed_at;
+LastChangedBy = last_changed_by;
+}
+}

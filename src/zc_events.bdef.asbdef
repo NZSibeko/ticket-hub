@@ -1,0 +1,23 @@
+projection;
+strict ( 2 );
+use draft;
+
+define behavior for ZC_EVENTS alias Events
+{
+  use create;
+  use update;
+  use delete;
+
+  use action generate_tickets;
+  use action validate_event_dates;
+  use action get_event_manager;
+  use action set_initial_values;
+  use action refresh_attendee_count;
+
+
+  use action Prepare;
+  use action Activate;
+  use action Discard;
+  use action Edit;
+  use action Resume;
+}

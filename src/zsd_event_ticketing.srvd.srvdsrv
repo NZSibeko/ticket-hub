@@ -1,0 +1,5 @@
+@EndUserText.label: 'Service definition'
+define service ZSD_EVENT_TICKETING {
+  expose ZC_EVENTS  as Events;
+  expose ZC_TICKETS as Tickets;
+}
