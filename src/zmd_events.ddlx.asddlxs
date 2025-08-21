@@ -46,60 +46,60 @@ annotate entity ZC_EVENTS with
 
     // Event Name
     @UI: {
-        identification: [{ position: 10, label: 'Event Name' }],
-        lineItem: [{ position: 10, label: 'Event Name', importance: #HIGH }],
-        selectionField: [{ position: 10 }],
+        //identification: [{ position: 10, label: 'Event Name' }],
+        //lineItem: [{ position: 10, label: 'Event Name', importance: #HIGH }],
+        //selectionField: [{ position: 10 }],
         fieldGroup: [{ qualifier: 'EventDetails', position: 10 }]
     }
     event_name;
 
     // Event Date
     @UI: {
-        identification: [{ position: 20, label: 'Event Date' }],
-        lineItem: [{ position: 20, label: 'Event Date', importance: #HIGH }],
-        selectionField: [{ position: 20 }],
+        //identification: [{ position: 20, label: 'Event Date' }],
+        //lineItem: [{ position: 20, label: 'Event Date', importance: #HIGH }],
+        //selectionField: [{ position: 20 }],
         fieldGroup: [{ qualifier: 'EventDetails', position: 20 }]
     }
     event_date;
 
     // Location
     @UI: {
-        identification: [{ position: 30, label: 'Location' }],
-        lineItem: [{ position: 30, label: 'Location', importance: #HIGH }],
-        selectionField: [{ position: 30 }],
+        //identification: [{ position: 30, label: 'Location' }],
+        //lineItem: [{ position: 30, label: 'Location', importance: #HIGH }],
+        //selectionField: [{ position: 30 }],
         fieldGroup: [{ qualifier: 'EventDetails', position: 30 }]
     }
     location;
 
     // Event Status
     @UI: {
-        identification: [{ position: 40, label: 'Status' }],
-        lineItem: [{ position: 40, label: 'Status', importance: #HIGH }],
-        selectionField: [{ position: 40 }],
+        //identification: [{ position: 40, label: 'Status' }],
+        //lineItem: [{ position: 40, label: 'Status', importance: #HIGH }],
+        //selectionField: [{ position: 40 }],
         fieldGroup: [{ qualifier: 'EventDetails', position: 40 }]
     }
     event_status;
 
     // Ticket Price
     @UI: {
-        identification: [{ position: 50, label: 'Ticket Price' }],
-        lineItem: [{ position: 50, label: 'Price', importance: #MEDIUM }],
+        //identification: [{ position: 50, label: 'Ticket Price' }],
+        //lineItem: [{ position: 50, label: 'Price', importance: #MEDIUM }],
         fieldGroup: [{ qualifier: 'EventDetails', position: 50 }]
     }
     ticket_price;
 
     // Max Attendees
     @UI: {
-        identification: [{ position: 60, label: 'Max Attendees' }],
-        lineItem: [{ position: 60, label: 'Capacity', importance: #MEDIUM }],
+        //identification: [{ position: 60, label: 'Max Attendees' }],
+        //lineItem: [{ position: 60, label: 'Capacity', importance: #MEDIUM }],
         fieldGroup: [{ qualifier: 'EventDetails', position: 60 }]
     }
     max_attendees;
 
     // Current Attendees
     @UI: {
-        identification: [{ position: 70, label: 'Current Attendees' }],
-        lineItem: [{ position: 70, label: 'Registered', importance: #MEDIUM }],
+        //identification: [{ position: 70, label: 'Current Attendees' }],
+        //lineItem: [{ position: 70, label: 'Registered', importance: #MEDIUM }],
         fieldGroup: [{ qualifier: 'EventDetails', position: 70 }]
     }
     current_attendees;

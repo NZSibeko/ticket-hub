@@ -25,10 +25,10 @@ update;
 delete;
 
 // Field control
-field ( readonly : update ) created_by, created_at;
-field ( mandatory ) event_name, event_date, event_time, location;
+field ( readonly: create ) created_by, created_at, event_name, event_date, event_time, location, last_changed_at, last_changed_by;
+//field ( mandatory ) event_name, event_date, event_time, location;
 field (numbering: managed, readonly) eventid;
-field ( readonly : update ) last_changed_at, last_changed_by;
+//field ( readonly : update ) last_changed_at, last_changed_by;
 
 determination setAuditFields on save { create; update; }
 

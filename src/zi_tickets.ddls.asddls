@@ -13,8 +13,7 @@ define root view entity ZI_TICKETS
   key ticket_count    as TicketCount,
   key ticket_status   as TicketStatus,
   key customer_id     as CustomerId,
-  key purchase_date   as PurchaseDate,
-      // Non-key fields
+  purchase_date   as PurchaseDate,
       event_name      as EventName,
       event_date      as EventDate,
       event_location  as EventLocation,

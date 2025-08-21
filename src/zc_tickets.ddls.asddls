@@ -53,7 +53,7 @@ as projection on ZI_TICKETS as Tickets
         lineItem: [{position: 50}],
         selectionField: [{position: 40}]
     }
-    key PurchaseDate,
+    PurchaseDate,
 
     // Non-key fields - ordered logically
     @UI: {

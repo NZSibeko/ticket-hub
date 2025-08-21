@@ -14,17 +14,26 @@ create;
 update;
 delete;
 
-// Enhanced Field Control
-field ( mandatory : create ) EventId, CustomerId;
-field ( readonly ) TicketCode, QrCode, PurchaseDate, CreatedAt, CreatedBy, LastChangedAt, LastChangedBy;
-field ( readonly : update ) EventId, CustomerId, TicketCount;
+// Enhanced Field Control with managed numbering
+field ( numbering : managed, readonly ) EventId;
+//field ( mandatory : create ) EventId, CustomerId;
+field ( readonly ) CustomerId, TicketCount, TicketCode, QrCode, PurchaseDate, TicketStatus, CreatedAt, CreatedBy, LastChangedAt, LastChangedBy;
+//field ( readonly : update ) EventId, CustomerId, TicketCount;
 
 // Standard Draft Actions
 draft action Edit;
-draft action Activate;
+draft action Activate optimized;
 draft action Discard;
 draft action Resume;
-draft action AdditionalSave;
+internal draft action AdditionalSave;
+draft determine action Prepare
+{
+  validation validate_event_exists;
+  validation validate_customer_exists;
+  validation validate_ticket_data;
+  validation validate_unique_combination;
+  validation validate_business_rules;
+}
 
 // Custom Actions with proper signatures
 action bulk_create_tickets parameter zbulk_ticket_creation_param result [0..*] $self;
@@ -39,8 +48,7 @@ action ValidateTicket result [1] $self;
 action CancelTicket result [1] $self;
 
 // Determinations - Order matters!
-draft determine action Prepare;
-determination set_initial_values on modify { create; }
+determination set_initial_values on save { create; }
 determination generate_unique_keys on modify { create; }
 determination enrich_event_data on modify { create; field EventId; }
 determination update_attendees on modify { field EventId; }
@@ -53,9 +61,8 @@ validation validate_ticket_data on save { field EventId, CustomerId, TicketCount
 validation validate_unique_combination on save { create; }
 validation validate_business_rules on save { create; }
 
-
-
 mapping for ztickets {
+// Mapping fields to the persistent table
 EventId = event_id;
 EventName = event_name;
 EventDate = event_date;
