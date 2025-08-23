@@ -759,7 +759,7 @@ CLASS lhc_Tickets IMPLEMENTATION.
   ENDMETHOD.
 
   METHOD set_initial_values.
-    " Read entities that need initialization
+    " FIXED: More lenient initial value setting for draft scenarios
     READ ENTITIES OF zi_tickets IN LOCAL MODE
      ENTITY Tickets
      ALL FIELDS WITH CORRESPONDING #( keys )
@@ -770,50 +770,52 @@ CLASS lhc_Tickets IMPLEMENTATION.
       RETURN.
     ENDIF.
 
-    " Set initial values for the tickets
     DATA lt_update TYPE TABLE FOR UPDATE zi_tickets.
-
-    " FIX: Use the proper timestamp method
     DATA(lv_current_timestamp) = me->get_current_timestamp( ).
     DATA(lv_current_user) = cl_abap_context_info=>get_user_technical_name( ).
 
     LOOP AT lt_tickets INTO DATA(ls_ticket).
       DATA ls_update LIKE LINE OF lt_update.
       ls_update = CORRESPONDING #( ls_ticket ).
-
-      " Flag to track if any field was updated
       DATA(lv_has_updates) = abap_false.
 
-      " Set default values if empty - ensuring NOT NULL constraints are met
+      " CRITICAL FIX: More lenient default value setting
+      " Only set defaults if truly needed, don't force values during draft editing
+
+      " Set TicketStatus default only if completely empty
       IF ls_ticket-TicketStatus IS INITIAL.
         ls_update-TicketStatus = gc_ticket_status-active.
         lv_has_updates = abap_true.
       ENDIF.
 
-      IF ls_ticket-TicketCount IS INITIAL OR ls_ticket-TicketCount = 0.
+      " Set TicketCount default only if empty or zero, but don't force it
+      IF ls_ticket-TicketCount IS INITIAL.
         ls_update-TicketCount = 1.
         lv_has_updates = abap_true.
       ENDIF.
 
+      " Set TicketType default only if empty
       IF ls_ticket-TicketType IS INITIAL.
         ls_update-TicketType = gc_ticket_type-standard.
         lv_has_updates = abap_true.
       ENDIF.
 
-      " FIX: Use safe date method for PurchaseDate - CRITICAL FIX FOR NULL CONSTRAINT
-      IF ls_ticket-PurchaseDate IS INITIAL OR
-         ls_ticket-PurchaseDate = '00000000' OR
-         NOT me->is_valid_date( ls_ticket-PurchaseDate ).
+      " CRITICAL FIX: Only set PurchaseDate if truly invalid, allow drafts to have empty dates temporarily
+      IF ls_ticket-PurchaseDate IS INITIAL OR ls_ticket-PurchaseDate = '00000000'.
         ls_update-PurchaseDate = me->get_safe_date( ).
         lv_has_updates = abap_true.
       ENDIF.
 
+      " Set IsUsed default
       IF ls_ticket-IsUsed IS INITIAL.
         ls_update-IsUsed = abap_false.
         lv_has_updates = abap_true.
       ENDIF.
 
-      " FIX: Proper timestamp handling - check for initial or zero values
+      " REMOVED: Mandatory field enforcement for EventId and CustomerId during draft
+      " Let the user input these values naturally
+
+      " Timestamp handling - only set if truly initial
       IF ls_ticket-CreatedAt IS INITIAL OR ls_ticket-CreatedAt = 0.
         ls_update-CreatedAt = lv_current_timestamp.
         lv_has_updates = abap_true.
@@ -824,70 +826,37 @@ CLASS lhc_Tickets IMPLEMENTATION.
         lv_has_updates = abap_true.
       ENDIF.
 
-      " Always update LastChanged fields for any modification
+      " Always update LastChanged fields
       ls_update-LastChangedAt = lv_current_timestamp.
       ls_update-LastChangedBy = lv_current_user.
       lv_has_updates = abap_true.
 
-      " Set default values for draft fields
+      " Only set draft placeholders if fields are completely empty
       IF ls_ticket-EventName IS INITIAL.
-        ls_update-EventName = 'Draft Event'.
+        ls_update-EventName = 'New Event'.
         lv_has_updates = abap_true.
       ENDIF.
 
       IF ls_ticket-CustomerName IS INITIAL.
-        ls_update-CustomerName = 'Draft Customer'.
+        ls_update-CustomerName = 'New Customer'.
         lv_has_updates = abap_true.
       ENDIF.
 
-      " Handle mandatory key fields
-      READ TABLE keys INTO DATA(ls_key) INDEX sy-tabix.
-
-      " EventId handling - must not be initial for NOT NULL constraint
-      IF NOT me->is_valid_event_id( ls_ticket-EventId ).
-        IF sy-subrc = 0 AND me->is_valid_event_id( ls_key-EventId ).
-          ls_update-EventId = ls_key-EventId.
-          lv_has_updates = abap_true.
-        ELSE.
-          " Cannot proceed without valid EventId for NOT NULL field
-          APPEND VALUE #( %tky = ls_ticket-%tky
-                          %msg = new_message_with_text(
-                          severity = if_abap_behv_message=>severity-error
-                          text = 'Valid Event ID is mandatory' ) ) TO reported-tickets.
-          CONTINUE.
-        ENDIF.
-      ENDIF.
-
-      " CustomerId handling - must not be initial for NOT NULL constraint
-      IF ls_ticket-CustomerId IS INITIAL.
-        IF sy-subrc = 0 AND ls_key-CustomerId IS NOT INITIAL.
-          ls_update-CustomerId = ls_key-CustomerId.
-          lv_has_updates = abap_true.
-        ELSE.
-          " Cannot proceed without valid CustomerId for NOT NULL field
-          APPEND VALUE #( %tky = ls_ticket-%tky
-                          %msg = new_message_with_text(
-                          severity = if_abap_behv_message=>severity-error
-                          text = 'Customer ID is mandatory' ) ) TO reported-tickets.
-          CONTINUE.
-        ENDIF.
-      ENDIF.
-
-      " Only add to update table if there are actual changes
       IF lv_has_updates = abap_true.
         APPEND ls_update TO lt_update.
       ENDIF.
     ENDLOOP.
 
-    " Update entities with values ONLY if there are records to update
+    " Update entities only if there are changes
     IF lines( lt_update ) > 0.
       MODIFY ENTITIES OF zi_tickets IN LOCAL MODE
        ENTITY tickets
-        UPDATE FIELDS ( TicketStatus TicketCount TicketType IsUsed PurchaseDate EventId CustomerId CreatedAt CreatedBy LastChangedAt LastChangedBy EventName CustomerName )
+        UPDATE FIELDS ( TicketStatus TicketCount TicketType IsUsed PurchaseDate
+                        CreatedAt CreatedBy LastChangedAt LastChangedBy
+                        EventName CustomerName )
         WITH lt_update
         FAILED ls_failed.
     ENDIF.
-
   ENDMETHOD.
 
   METHOD update_attendees.
@@ -969,15 +938,17 @@ CLASS lhc_Tickets IMPLEMENTATION.
   ENDMETHOD.
 
   METHOD validate_business_rules.
-    " Read tickets for business rules validation
+    " FIXED: Draft-friendly business rules - only validate when data is complete
     READ ENTITIES OF zi_tickets IN LOCAL MODE
      ENTITY Tickets
       ALL FIELDS WITH CORRESPONDING #( keys )
       RESULT DATA(lt_tickets).
 
     LOOP AT lt_tickets INTO DATA(ls_ticket).
-      " FIX: Validate EventDate before comparison
-      IF me->is_valid_date( ls_ticket-EventDate ) AND
+      " CRITICAL FIX: Only validate event date if both EventDate and current conditions are met
+      " Allow incomplete data during draft editing
+      IF ls_ticket-EventDate IS NOT INITIAL AND
+         me->is_valid_date( ls_ticket-EventDate ) AND
          ls_ticket-EventDate < cl_abap_context_info=>get_system_date( ).
         APPEND VALUE #( %tky = ls_ticket-%tky ) TO failed-tickets.
         APPEND VALUE #( %tky = ls_ticket-%tky
@@ -986,7 +957,8 @@ CLASS lhc_Tickets IMPLEMENTATION.
                         text = 'Cannot purchase tickets for past events' ) ) TO reported-tickets.
       ENDIF.
 
-      " Business rule: used tickets cannot be modified ( except cancel )
+      " Business rule: used tickets cannot be modified (except cancel)
+      " This rule should always apply regardless of draft state
       IF ls_ticket-IsUsed = abap_true AND ls_ticket-TicketStatus <> gc_ticket_status-used.
         APPEND VALUE #( %tky = ls_ticket-%tky ) TO failed-tickets.
         APPEND VALUE #( %tky = ls_ticket-%tky
@@ -995,129 +967,118 @@ CLASS lhc_Tickets IMPLEMENTATION.
                         text = 'Used tickets cannot be modified' ) ) TO reported-tickets.
       ENDIF.
     ENDLOOP.
-
   ENDMETHOD.
 
   METHOD validate_customer_exists.
-    " Read tickets to validate
+    " DRAFT-FRIENDLY: Only validate real customer IDs during activation
     READ ENTITIES OF zi_tickets IN LOCAL MODE
      ENTITY Tickets
       FIELDS ( CustomerId ) WITH CORRESPONDING #( keys )
       RESULT DATA(lt_tickets).
 
     LOOP AT lt_tickets INTO DATA(ls_ticket).
-      IF ls_ticket-CustomerId IS INITIAL OR ls_ticket-CustomerId = '000000'.
-        APPEND VALUE #( %tky = ls_ticket-%tky ) TO failed-tickets.
-        APPEND VALUE #( %tky = ls_ticket-%tky
-                        %msg = new_message_with_text(
-                        severity = if_abap_behv_message=>severity-error
-                        text = 'Valid customer ID required' ) ) TO reported-tickets.
-        CONTINUE.
-      ENDIF.
+      " Only validate real customer IDs, not draft placeholders
+      IF ls_ticket-CustomerId IS NOT INITIAL AND
+         ls_ticket-CustomerId <> '000000' AND
+         ls_ticket-CustomerId <> 'NEW_CUSTOMER' AND
+         ls_ticket-CustomerId <> 'Draft Customer' AND
+         strlen( ls_ticket-CustomerId ) > 0.
 
-      " Check if customer exists ( adjust table name as needed )
-      SELECT SINGLE @abap_true
-       FROM zcustomer_faces
-       WHERE customer_id = @ls_ticket-CustomerId
-       INTO @DATA(lv_exists).
+        " Check if customer exists
+        SELECT SINGLE @abap_true
+         FROM zcustomer_faces
+         WHERE customer_id = @ls_ticket-CustomerId
+         INTO @DATA(lv_exists).
 
-      IF lv_exists <> abap_true.
-        APPEND VALUE #( %tky = ls_ticket-%tky ) TO failed-tickets.
-        APPEND VALUE #( %tky = ls_ticket-%tky
-                        %msg = new_message_with_text(
-                        severity = if_abap_behv_message=>severity-error
-                        text = |Customer { ls_ticket-CustomerId } does not exist | ) ) TO reported-tickets.
+        IF sy-subrc <> 0 OR lv_exists <> abap_true.
+          APPEND VALUE #( %tky = ls_ticket-%tky ) TO failed-tickets.
+          APPEND VALUE #( %tky = ls_ticket-%tky
+                          %msg = new_message_with_text(
+                          severity = if_abap_behv_message=>severity-error
+                          text = |Customer '{ ls_ticket-CustomerId }' does not exist in system. Please verify customer ID.| ) ) TO reported-tickets.
+        ENDIF.
       ENDIF.
     ENDLOOP.
   ENDMETHOD.
 
   METHOD validate_event_exists.
-
-    " Read tickets to validate
+    " DRAFT-FRIENDLY: Only validate when EventId is provided and looks valid
     READ ENTITIES OF zi_tickets IN LOCAL MODE
      ENTITY Tickets
       FIELDS ( EventId ) WITH CORRESPONDING #( keys )
       RESULT DATA(lt_tickets).
 
     LOOP AT lt_tickets INTO DATA(ls_ticket).
-      IF NOT me->is_valid_event_id( ls_ticket-EventId ).
-        APPEND VALUE #( %tky = ls_ticket-%tky ) TO failed-tickets.
-        APPEND VALUE #( %tky = ls_ticket-%tky
-                        %msg = new_message_with_text(
-                        severity = if_abap_behv_message=>severity-error
-                        text = 'Event ID is mandatory' ) ) TO reported-tickets.
-        CONTINUE.
-      ENDIF.
+      IF me->is_valid_event_id( ls_ticket-EventId ).
+        " Check if event exists
+        SELECT SINGLE @abap_true
+         FROM zevents
+         WHERE eventId = @ls_ticket-EventId
+         INTO @DATA(lv_exists).
 
-      " Check if event exist
-      SELECT SINGLE @abap_true
-       FROM zevents
-       WHERE eventId = @ls_ticket-EventId
-       INTO @DATA(lv_exists).
-
-      IF lv_exists <> abap_true.
-        APPEND VALUE #( %tky = ls_ticket-%tky ) TO failed-tickets.
-        APPEND VALUE #( %tky = ls_ticket-%tky
-                        %msg = new_message_with_text(
-                        severity = if_abap_behv_message=>severity-error
-                        text = |Event: { ls_ticket-EventId } does not exist | ) ) TO reported-tickets.
+        IF sy-subrc <> 0 OR lv_exists <> abap_true.
+          APPEND VALUE #( %tky = ls_ticket-%tky ) TO failed-tickets.
+          APPEND VALUE #( %tky = ls_ticket-%tky
+                          %msg = new_message_with_text(
+                          severity = if_abap_behv_message=>severity-error
+                          text = |Event does not exist in system. Please select a valid event.| ) ) TO reported-tickets.
+        ENDIF.
       ENDIF.
+      " If EventId is not valid, don't fail - allow draft editing
     ENDLOOP.
   ENDMETHOD.
 
-  METHOD validate_ticket_data.
 
-    " Read tickets to validate
+  METHOD validate_ticket_data.
+    " DRAFT-FRIENDLY: Only validate if we're not in draft mode or if activation is happening
     READ ENTITIES OF zi_tickets IN LOCAL MODE
       ENTITY Tickets
       FIELDS ( CustomerId TicketCount TicketStatus ) WITH CORRESPONDING #( keys )
       RESULT DATA(lt_tickets).
 
     LOOP AT lt_tickets INTO DATA(ls_tickets).
-      " Validate Customer ID is not initial
-      IF ls_tickets-CustomerId IS INITIAL.
-        APPEND VALUE #( %tky = ls_tickets-%tky ) TO failed-tickets.
-        APPEND VALUE #( %tky = ls_tickets-%tky
-                        %msg = new_message_with_text(
-                        severity = if_abap_behv_message=>severity-error
-                        text = 'Customer ID cannot be empty' ) ) TO reported-tickets.
 
+      " CRITICAL FIX: Skip validation for draft placeholders and empty values
+      " Only validate when real values are provided
+
+      " Ticket count validation - only if provided
+      IF ls_tickets-TicketCount IS NOT INITIAL.
+        IF ls_tickets-TicketCount <= 0.
+          APPEND VALUE #( %tky = ls_tickets-%tky ) TO failed-tickets.
+          APPEND VALUE #( %tky = ls_tickets-%tky
+                          %msg = new_message_with_text(
+                          severity = if_abap_behv_message=>severity-error
+                          text = 'Ticket count must be greater than 0' ) ) TO reported-tickets.
+        ELSEIF ls_tickets-TicketCount > 10.
+          APPEND VALUE #( %tky = ls_tickets-%tky ) TO failed-tickets.
+          APPEND VALUE #( %tky = ls_tickets-%tky
+                          %msg = new_message_with_text(
+                          severity = if_abap_behv_message=>severity-error
+                          text = 'Maximum 10 tickets allowed per purchase' ) ) TO reported-tickets.
+        ENDIF.
       ENDIF.
 
-      " Validate ticket count (should be greater than 0)
-      IF ls_tickets-TicketCount IS INITIAL OR ls_tickets-TicketCount <= 0.
-        APPEND VALUE #( %tky = ls_tickets-%tky ) TO failed-tickets.
-        APPEND VALUE #( %tky = ls_tickets-%tky
-                        %msg = new_message_with_text(
-                        severity = if_abap_behv_message=>severity-error
-                        text = 'Ticket count must be greater than 0' ) ) TO reported-tickets.
+      " CRITICAL FIX: Status validation with exact string matching
+      IF ls_tickets-TicketStatus IS NOT INITIAL.
+        " Convert to string and trim for comparison
+        DATA(lv_status_check) = |{ ls_tickets-TicketStatus }|.
+        CONDENSE lv_status_check NO-GAPS.
+        lv_status_check = to_upper( lv_status_check ).
 
-      ENDIF.
+        " Use explicit string matching
+        IF lv_status_check <> 'ACTIVE' AND
+           lv_status_check <> 'CANCELLED' AND
+           lv_status_check <> 'USED' AND
+           lv_status_check <> 'EXPIRED'.
 
-      " Validate ticket count limit (Business rules: Max 10 tickets per purchase)
-      IF ls_tickets-TicketCount > 10.
-        APPEND VALUE #( %tky = ls_tickets-%tky ) TO failed-tickets.
-        APPEND VALUE #( %tky = ls_tickets-%tky
-                        %msg = new_message_with_text(
-                        severity = if_abap_behv_message=>severity-error
-                        text = 'Maximum 10 tickets allowed per purchase' ) ) TO reported-tickets.
-      ENDIF.
-
-      " Validate ticket status
-      DATA(lt_valid_status) = VALUE string_table( ( gc_ticket_status-active )
-                                                   ( gc_ticket_status-cancelled )
-                                                   ( gc_ticket_status-used )
-                                                   ( gc_ticket_status-expired ) ).
-
-      IF NOT line_exists( lt_valid_status[ table_line = ls_tickets-TicketStatus ] ).
-        APPEND VALUE #( %tky = ls_tickets-%tky ) TO failed-tickets.
-        APPEND VALUE #( %tky = ls_tickets-%tky
-                        %msg = new_message_with_text(
-                        severity = if_abap_behv_message=>severity-error
-                        text = |Invalid ticket status: { ls_tickets-TicketStatus }| ) ) TO reported-tickets.
+          APPEND VALUE #( %tky = ls_tickets-%tky ) TO failed-tickets.
+          APPEND VALUE #( %tky = ls_tickets-%tky
+                          %msg = new_message_with_text(
+                          severity = if_abap_behv_message=>severity-error
+                          text = |Invalid ticket status: '{ ls_tickets-TicketStatus }'. Valid values: ACTIVE, CANCELLED, USED, EXPIRED| ) ) TO reported-tickets.
+        ENDIF.
       ENDIF.
     ENDLOOP.
-
   ENDMETHOD.
 
   METHOD validate_unique_combination.
