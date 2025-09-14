@@ -1,0 +1,125 @@
+@Metadata.layer: #CUSTOMER
+@UI: {
+    headerInfo: {
+        typeName: 'Event',
+        typeNamePlural: 'Events',
+        title: {
+            type: #STANDARD,
+            label: 'Event',
+            value: 'event_name'
+        }
+    },
+    presentationVariant: [{
+        sortOrder: [{ by: 'event_date', direction: #DESC }],
+        visualizations: [{ type: #AS_LINEITEM }]
+    }]
+}
+
+annotate entity ZC_EVENTS with
+{
+    @UI.facet: [
+        {
+            id: 'EventInfo',
+            type: #COLLECTION,
+            label: 'Event Information'
+        },
+        {
+            id: 'EventDetails',
+            type: #FIELDGROUP_REFERENCE,
+            parentId: 'EventInfo',
+            label: 'Event Details',
+            targetQualifier: 'EventDetails'
+        },
+        {
+            id: 'EventSchedule',
+            type: #FIELDGROUP_REFERENCE,
+            parentId: 'EventInfo',
+            label: 'Event Schedule',
+            targetQualifier: 'EventSchedule'
+        },
+        {
+            id: 'EventManagement',
+            type: #FIELDGROUP_REFERENCE,
+            parentId: 'EventInfo',
+            label: 'Event Management',
+            targetQualifier: 'EventManagement'
+        }
+        // Removed TicketsTab until _Tickets association is verified
+    ] // ← Fixed: Added semicolon
+
+    // Removed duplicate UI annotations to avoid conflicts
+    // Only adding fieldGroup annotations for object page layout
+
+    // Event Name - Required field in main details
+    @UI: {
+        fieldGroup: [{ qualifier: 'EventDetails', position: 10, label: 'Event Name' }]
+    }
+    event_name;
+
+    // Event Description - Required field in main details  
+    @UI: {
+        fieldGroup: [{ qualifier: 'EventDetails', position: 20, label: 'Event Description' }],
+        multiLineText: true
+    }
+    description;
+
+    // Location - Required field in main details
+    @UI: {
+        fieldGroup: [{ qualifier: 'EventDetails', position: 30, label: 'Event Location' }]
+    }
+    location;
+
+    // Event Status
+    @UI: {
+        fieldGroup: [{ qualifier: 'EventDetails', position: 40, label: 'Event Status' }]
+    }
+    event_status;
+
+    // Event Date - Required field in schedule section
+    @UI: {
+        fieldGroup: [{ qualifier: 'EventSchedule', position: 10, label: 'Event Date' }]
+    }
+    event_date;
+
+    // Event Time - in schedule section
+    @UI: {
+        fieldGroup: [{ qualifier: 'EventSchedule', position: 20, label: 'Event Time' }]
+    }
+    event_time;
+
+    // Start Date - in schedule section
+    @UI: {
+        fieldGroup: [{ qualifier: 'EventSchedule', position: 30, label: 'Start Date' }]
+    }
+    start_date;
+
+    // End Date - in schedule section
+    @UI: {
+        fieldGroup: [{ qualifier: 'EventSchedule', position: 40, label: 'End Date' }]
+    }
+    end_date;
+
+    // Ticket Price - in management section
+    @UI: {
+        fieldGroup: [{ qualifier: 'EventManagement', position: 10, label: 'Ticket Price' }]
+    }
+    ticket_price;
+
+    // Max Attendees - in management section
+    @UI: {
+        fieldGroup: [{ qualifier: 'EventManagement', position: 20, label: 'Maximum Attendees' }]
+    }
+    max_attendees;
+
+    // Current Attendees - in management section (read-only)
+    @UI: {
+        fieldGroup: [{ qualifier: 'EventManagement', position: 30, label: 'Current Attendees' }]
+    }
+    current_attendees;
+
+    // Image URL - optional field in details (if needed)
+    @UI: {
+        fieldGroup: [{ qualifier: 'EventDetails', position: 40, label: 'Image URL' }]
+    }
+    image_url;
+}

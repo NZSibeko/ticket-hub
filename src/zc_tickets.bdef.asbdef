@@ -1,0 +1,21 @@
+projection;
+strict ( 2 );
+use draft;
+
+define behavior for ZC_TICKETS alias Tickets
+{
+  use create;
+  use update;
+  use delete;
+
+  use action Edit;
+  use action Activate;
+  use action Discard;
+  use action Prepare;
+  use action Resume;
+  use action bulk_create_tickets;
+  use action create_tickets;
+  use action generate_ticket_code;
+  use action NavigateToEvent;
+  use action ValidateTicket;
+}

@@ -1,0 +1,83 @@
+managed implementation in class zbp_i_tickets unique;
+strict(2);
+with draft;
+
+define behavior for ZI_TICKETS alias Tickets
+persistent table ztickets
+draft table ZTICKETS_DRAFT
+lock master
+total etag LastChangedAt
+authorization master ( global )
+{
+create;
+update;
+delete;
+
+field ( numbering : managed, readonly ) EventId;
+field ( readonly ) CustomerId, TicketStatus, TicketCount, TicketCode, QrCode;
+
+draft action Edit;
+draft action Activate optimized;
+draft action Discard;
+draft action Resume;
+internal draft action AdditionalSave;
+
+draft determine action Prepare {
+validation validate_event_exists;
+validation validate_customer_exists;
+validation validate_ticket_data;
+validation validate_business_rules;
+validation validate_unique_combination;
+
+determination det_initialize_ticket;
+determination det_enrich_with_event_data;
+determination det_generate_codes_and_qr;  // COMBINED into one determination
+determination det_update_timestamps;
+}
+
+determination det_initialize_ticket on save { create; field EventId, CustomerId; }
+determination det_enrich_with_event_data on save { create; update; }
+// FIXED: Combined both code and QR generation in one determination to avoid cycles
+determination det_generate_codes_and_qr on save { create; field EventId; }
+determination det_update_timestamps on save { create; update; field CreatedAt, CreatedBy, LastChangedAt, LastChangedBy; }
+
+// REMOVED: separate generate_qr_code determination - now part of det_generate_codes_and_qr
+
+validation validate_event_exists on save { create; update; }
+validation validate_customer_exists on save { create; update; }
+validation validate_ticket_data on save { create; update; }
+validation validate_business_rules on save { create; }
+validation validate_unique_combination on save { create; }
+
+action bulk_create_tickets parameter zbulk_ticket_creation_param result [0..*] $self;
+action create_tickets parameter zticket_create_params result [1] $self;
+action generate_ticket_code result [1] $self;
+action regenerate_codes result [1] $self;
+action NavigateToEvent result [1] ZC_EVENTS_WRAPPER;
+action ValidateTicket result [1] $self;
+action CancelTicket result [1] $self;
+
+mapping for ztickets {
+EventId = eventid;
+TicketCount = ticketcount;
+TicketStatus = ticketstatus;
+EventName = eventname;
+EventDate = eventdate;
+EventLocation = eventlocation;
+CustomerId = customerid;
+CustomerName = customername;
+QrCode = qrcode;
+TicketCode = ticketcode;
+FaceDataRef = facedataref;
+IsUsed = isused;
+PurchaseDate = purchasedate;
+ValidationDate = validationdate;
+TicketType = tickettype;
+UsedDate = useddate;
+UsedTime = usedtime;
+CreatedAt = createdat;
+CreatedBy = createdby;
+LastChangedAt = lastchangedat;
+LastChangedBy = lastchangedby;
+}
+}

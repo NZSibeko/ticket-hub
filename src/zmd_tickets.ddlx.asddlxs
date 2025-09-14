@@ -1,0 +1,116 @@
+@Metadata.layer: #CUSTOMER
+@UI: {
+    headerInfo: {
+        typeName: 'Ticket',
+        typeNamePlural: 'Tickets',
+        title: {
+            type: #STANDARD,
+            label: 'Ticket',
+            value: 'TicketCode'
+        }
+    },
+    presentationVariant: [{
+        sortOrder: [{ by: 'PurchaseDate', direction: #DESC }],
+        visualizations: [{ type: #AS_LINEITEM }]
+    }]
+}
+
+annotate entity ZC_TICKETS with
+{
+    @UI.facet: [
+        {
+            id: 'TicketInfo',
+            type: #COLLECTION,
+            label: 'Ticket Information'
+        },
+        {
+            id: 'TicketDetails',
+            type: #FIELDGROUP_REFERENCE,
+            parentId: 'TicketInfo',
+            label: 'Ticket Details',
+            targetQualifier: 'TicketDetails'
+        },
+        {
+            id: 'EventInfo',
+            type: #FIELDGROUP_REFERENCE,
+            parentId: 'TicketInfo',
+            label: 'Event Information',
+            targetQualifier: 'EventInfo'
+        },
+        {
+            id: 'CustomerInfo',
+            type: #FIELDGROUP_REFERENCE,
+            parentId: 'TicketInfo',
+            label: 'Customer Information',
+            targetQualifier: 'CustomerInfo'
+        }
+    ]
+
+    // Ticket identification fields
+    @UI: {
+        fieldGroup: [{ qualifier: 'TicketDetails', position: 10, label: 'Ticket Code' }]
+    }
+    TicketCode;
+
+    @UI: {
+        fieldGroup: [{ qualifier: 'TicketDetails', position: 20, label: 'Ticket Status' }]
+    }
+    TicketStatus;
+
+    @UI: {
+        fieldGroup: [{ qualifier: 'TicketDetails', position: 30, label: 'Ticket Type' }]
+    }
+    TicketType;
+
+    @UI: {
+        fieldGroup: [{ qualifier: 'TicketDetails', position: 40, label: 'Purchase Date' }]
+    }
+    PurchaseDate;
+
+    @UI: {
+        fieldGroup: [{ qualifier: 'TicketDetails', position: 50, label: 'Validation Date' }]
+    }
+    ValidationDate;
+
+    @UI: {
+        fieldGroup: [{ qualifier: 'TicketDetails', position: 60, label: 'Used' }]
+    }
+    IsUsed;
+
+    // Event information fields
+    @UI: {
+        fieldGroup: [{ qualifier: 'EventInfo', position: 10, label: 'Event ID' }]
+    }
+    EventId;
+
+    @UI: {
+        fieldGroup: [{ qualifier: 'EventInfo', position: 20, label: 'Event Name' }]
+    }
+    EventName;
+
+    @UI: {
+        fieldGroup: [{ qualifier: 'EventInfo', position: 30, label: 'Event Date' }]
+    }
+    EventDate;
+
+    @UI: {
+        fieldGroup: [{ qualifier: 'EventInfo', position: 40, label: 'Event Location' }]
+    }
+    EventLocation;
+
+    // Customer information fields
+    @UI: {
+        fieldGroup: [{ qualifier: 'CustomerInfo', position: 10, label: 'Customer ID' }]
+    }
+    CustomerId;
+
+    @UI: {
+        fieldGroup: [{ qualifier: 'CustomerInfo', position: 20, label: 'Customer Name' }]
+    }
+    CustomerName;
+
+    @UI: {
+        fieldGroup: [{ qualifier: 'TicketDetails', position: 80, label: 'Ticket Count' }]
+    }
+    TicketCount;
+}
